@@ -23,7 +23,7 @@ if type(override) == "table" then
 end
 
 hl.notification.create({
-	text = "Host configs loaded for: " .. hostname,
-	timeout = 2500,
+	text = "Host configs: " .. hostname,
+	timeout = 1000,
 	color = "rgba(00ffaaee)",
 })

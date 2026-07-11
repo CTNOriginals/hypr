@@ -7,8 +7,8 @@ local ok = pcall(require, "hosts." .. hostname .. "_override")
 if ok then
 	print("Host overrides loaded for '" .. hostname .. "'")
 	hl.notification.create({
-		text = "Host overrides loaded for: " .. hostname,
-		timeout = 2500,
+		text = "Host overrides: " .. hostname,
+		timeout = 1000,
 		color = "rgba(00ffaaee)",
 	})
 else
@@ -17,7 +17,7 @@ else
 		print("Host overrides loaded from base file for '" .. hostname .. "'")
 		hl.notification.create({
 			text = "Host BASE overrides loaded for: " .. hostname,
-			timeout = 2500,
+			timeout = 1000,
 			color = "rgba(00ffaaee)",
 		})
 	end
