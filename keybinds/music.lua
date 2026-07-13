@@ -45,7 +45,7 @@ t = hl.timer(function()
 	-- Set target.object on Spotify's stream via the "default" metadata.
 	-- WirePlumber's linking/find-defined-target.lua reads this property and
 	-- routes the stream to the named node instead of the default sink.
-	io.popen("pw-metadata -n default " .. stream .. " target.object spotify-virtual-sink"):read("*l")
+	io.popen("pw-metadata " .. stream .. " target.object spotify-virtual-sink")
 
 	hl.notification.create({
 		text = "Music sink found\nCommand set: '" .. GetMusicVolumeCommand() .. "'",
@@ -62,4 +62,56 @@ function GetMusicVolumeCommand()
 	end
 
 	return "wpctl set-volume " .. tostring(musicSink)
+end
+
+---@return number currentVolume 0 if nil
+function GetCurrentMusicVolume()
+	if not musicSink then
+		return 0
+	end
+
+	local output = io.popen("wpctl get-volume " .. musicSink):read("*l")
+	local value = tonumber(output:match("[%d%.]+"))
+
+	return value or 0
+end
+
+---if abs(value) >= 1: value / 100
+---the resulting value will be capped between 0 and 1
+---and truncated after 3 decimals, so 0.51657 = 0.516
+---@param value number
+---@return number volume
+function GetMusicVolumeValue(value)
+	local percision = 100000
+	local getNum = function(num)
+		return math.floor(num * percision)
+	end
+
+	local current = getNum(GetCurrentMusicVolume())
+
+	if math.abs(value) >= 1 then
+		value = value / 100
+	end
+
+	value = getNum(value)
+
+	local volume = (current + value) / percision
+
+	volume = math.min(volume, 1)
+	volume = math.max(volume, 0)
+
+	return volume
+end
+
+---@param value number
+function SetMusicVolume(value)
+	local cmd = GetMusicVolumeCommand()
+
+	if not cmd then
+		return
+	end
+
+	local volume = GetMusicVolumeValue(value)
+
+	os.execute(cmd .. " " .. volume)
 end

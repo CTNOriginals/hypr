@@ -1,30 +1,3 @@
----Set the music volume to value%
----so if value = -5, the volume will be set to 5%-
----and if the value is positive, it will be value%+
----@param value number
-function SetMusicVolume(value)
-	local cmd = GetMusicVolumeCommand()
-	if not cmd then
-		return
-	end
-
-	local volume = tostring(value) .. "%+"
-
-	if value < 0 then
-		volume = tostring(math.abs(value)) .. "%-"
-	end
-
-	-- hl.notification.create({
-	-- 	text = cmd .. " " .. volume,
-	-- 	timeout = 4000,
-	-- 	color = "rgba(ff8800ee)",
-	-- })
-
-	os.execute(cmd .. " " .. volume)
-end
-
--- hl.bind("CTRL + XF86AudioRaiseVolume", hl.dsp.exec_cmd(cmd .. " 5%+"), { locked = true, repeating = true })
-
 hl.bind("CTRL + XF86AudioRaiseVolume", function()
 	SetMusicVolume(5)
 end, { locked = true, repeating = true })
