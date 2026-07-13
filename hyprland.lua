@@ -33,7 +33,7 @@ end
 
 Safe_require("host")
 Safe_require("workspace")
-Safe_require("mediakeys")
+Safe_require("keybinds")
 Safe_require("windowrules")
 
 ------------------
