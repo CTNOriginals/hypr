@@ -45,7 +45,7 @@ t = hl.timer(function()
 	-- Set target.object on Spotify's stream via the "default" metadata.
 	-- WirePlumber's linking/find-defined-target.lua reads this property and
 	-- routes the stream to the named node instead of the default sink.
-	io.popen("pw-metadata " .. stream .. " target.object spotify-virtual-sink")
+	os.execute("pw-metadata " .. stream .. " target.object spotify-virtual-sink")
 
 	hl.notification.create({
 		text = "Music sink found\nCommand set: '" .. GetMusicVolumeCommand() .. "'",
@@ -114,4 +114,27 @@ function SetMusicVolume(value)
 	local volume = GetMusicVolumeValue(value)
 
 	os.execute(cmd .. " " .. volume)
+
+	local volumefile = os.getenv("FS_MUSIC_VOLUME")
+	if not volumefile then
+		return
+	end
+
+	local volumestring = tostring(math.floor(volume * 100))
+	local waybarSignal = os.getenv(SIGNAL_WAYBAR_MUSIC_VOLUME)
+	os.execute("pkill -RTMIN+" .. waybarSignal .. " waybar")
+
+	local f = io.open(volumefile, "w")
+	if not f then
+		hl.notification.create({
+			text = "File not exist: " .. volumefile,
+			timeout = 2000,
+			color = "rgba(ff2222ee)",
+		})
+		os.execute("echo " .. volumestring .. " > " .. volumefile)
+		return
+	end
+
+	f:write(volumestring)
+	f:close()
 end
