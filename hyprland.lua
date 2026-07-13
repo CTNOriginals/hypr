@@ -32,6 +32,7 @@ function Safe_require(name)
 end
 
 Safe_require("host")
+Safe_require("env")
 Safe_require("workspace")
 Safe_require("keybinds")
 Safe_require("windowrules")
@@ -71,21 +72,6 @@ local menu = HOST_VARS.menu
 hl.on("hyprland.start", function()
 	hl.exec_cmd("waybar -c ~/.config/waybar/config.jsonc -s ~/.config/waybar/style.css")
 end)
-
--- #############################
--- ### ENVIRONMENT VARIABLES ###
--- #############################
-
--- See https://wiki.hypr.land/Configuring/Environment-variables/
-
-hl.env("LIBVA_DRIVER_NAME", "nvidia")
-hl.env("XDG_SESSION_TYPE", "wayland")
-hl.env("GBM_BACKEND", "nvidia-drm")
-hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-hl.env("WLR_NO_HARDWARE_CURSORS", "1")
-
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
 
 -- -------------------
 -- ### PERMISSIONS ###
