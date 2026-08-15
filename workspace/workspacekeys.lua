@@ -37,6 +37,12 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
 
+-- Move tile
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.move({ direction = "l" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.window.move({ direction = "r" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.move({ direction = "u" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.move({ direction = "d" }))
+
 -- Example special workspace (scratchpad)
 hl.bind(mainMod .. " + Y", hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", hl.dsp.window.move({ workspace = "special:magic" }))

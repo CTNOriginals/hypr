@@ -126,10 +126,10 @@ hl.config({
 		-- https://wiki.hypr.land/Configuring/Variables/#variable-types for info about colors
 		col = {
 			active_border = {
-				colors = { "rgba(44ff99ee)", "rgba(4444ff44)" },
+				colors = { "rgba(44ff99ee)", "rgba(0044ff44)" },
 				angle = 45,
 			},
-			inactive_border = "rgba(44668888)",
+			inactive_border = "rgba(22668822)",
 		},
 
 		-- Set to true enable resizing windows by clicking and dragging on borders and gaps
@@ -141,6 +141,29 @@ hl.config({
 		layout = "dwindle",
 	},
 })
+
+-- See https://wiki.hypr.land/Configuring/Dwindle-Layout/ for more
+hl.config({
+	dwindle = {
+		-- pseudotile = true, -- Master switch for pseudotiling. Enabling is bound to mainMod + P in the keybinds section below
+		force_split = 2,
+		-- preserve_split = true, -- You probably want this
+	},
+})
+
+hl.config({
+	binds = {
+		-- Dont wrap any focus or control to the workspace next to it.
+		window_direction_monitor_fallback = false,
+	},
+})
+
+-- See https://wiki.hypr.land/Configuring/Master-Layout/ for more
+-- hl.config({
+-- 	master = {
+-- 		new_status = "master",
+-- 	},
+-- })
 
 -- https://wiki.hypr.land/Configuring/Variables/#decoration
 hl.config({
@@ -204,21 +227,6 @@ hl.animation({ leaf = "workspaces", enabled = true, speed = 1.94, bezier = "almo
 hl.animation({ leaf = "workspacesIn", enabled = true, speed = 1.21, bezier = "easeOutQuint", style = "slide" })
 hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "easeInOutCubic", style = "slide" })
 hl.animation({ leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick" })
-
--- See https://wiki.hypr.land/Configuring/Dwindle-Layout/ for more
--- hl.config({
---   dwindle = {
---     pseudotile = true, -- Master switch for pseudotiling. Enabling is bound to mainMod + P in the keybinds section below
---     preserve_split = true, -- You probably want this
---   },
--- })
-
--- See https://wiki.hypr.land/Configuring/Master-Layout/ for more
-hl.config({
-	master = {
-		new_status = "master",
-	},
-})
 
 -- https://wiki.hypr.land/Configuring/Variables/#misc
 hl.config({

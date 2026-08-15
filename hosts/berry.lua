@@ -4,7 +4,10 @@ return {
 	monPrimary = "DP-1",
 	monSecondary = "DVI-I-1",
 	workspaceMoveKey = "CTRL",
-	borderSize = 2,
+
+	gapsIn = 2,
+	gapsOut = 2,
+	borderSize = 1,
 
 	workspaceSwitchKeys = {
 		"M",
