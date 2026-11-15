@@ -30,3 +30,10 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("vesktop")
 	hl.exec_cmd("spotify-launcher")
 end)
+
+hl.window_rule({
+	name = "factorio",
+	match = { class = "com.factorio.Factorio" },
+	workspace = 8,
+	no_initial_focus = true,
+})
