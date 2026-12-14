@@ -340,5 +340,7 @@ hl.exec_cmd('gsettings set org.gnome.desktop.interface gtk-theme "adw-gtk3"') --
 -- for kde apps you need to install: sudo pacman -S qt5ct qt6ct kvantum kvantum breeze-icons
 -- you will need to set dark theme for qt apps from kde more difficult thans with gnome :D:
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct") -- for Qt apps
+-- KDE apps (Dolphin etc.) read their colors from ~/.config/kdeglobals, not qt6ct
+hl.exec_cmd("plasma-apply-colorscheme BreezeDark") -- for KDE apps
 
 Safe_require("host_overrides")
