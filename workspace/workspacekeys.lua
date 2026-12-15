@@ -43,20 +43,27 @@ hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.windo
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.move({ direction = "u" }))
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.move({ direction = "d" }))
 
--- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + Y", hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", hl.dsp.window.move({ workspace = "special:magic" }))
+local ctx = require("workspace.context")
 
--- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+-- Special workspace (scratchpad), one per context
+hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
+hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 for i, key in ipairs(HOST_VARS.workspaceSwitchKeys) do
-	-- numpad row: switch workspace / move window to workspace
-	hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + " .. key, hl.dsp.window.move({ workspace = i }))
+	-- switch slot / move window to slot / switch context
+	hl.bind(mainMod .. " + " .. key, function()
+		ctx.focus(i)
+	end)
+	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + " .. key, function()
+		ctx.move(i)
+	end)
+	if i <= 9 then
+		hl.bind(mainMod .. " + ALT + " .. key, function()
+			ctx.switch(i)
+		end)
+	end
 end
