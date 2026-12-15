@@ -10,6 +10,7 @@
 ---@field borderSize? number
 ---@field workspaceSwitchKeys? string[]
 ---@field workspaceMoveKey? string
+---@field lockedSlots? integer[]
 HOST_VARS = {
 	mainMod = "SUPER",
 	terminal = "alacritty",
@@ -35,6 +36,9 @@ HOST_VARS = {
 		"KP_Insert",
 	},
 	workspaceMoveKey = "CTRL",
+
+	-- Slots that stay the same in every context
+	lockedSlots = {},
 }
 
 return HOST_VARS
