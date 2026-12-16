@@ -4,6 +4,8 @@
 local M = {}
 
 local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-ctx"
+-- Last slot per monitor per context, one "context monitor slot" per line
+local MEMORY_FILE = STATE_FILE .. "-memory"
 
 local locked = {}
 for _, s in ipairs(HOST_VARS.lockedSlots or {}) do
@@ -32,6 +34,34 @@ local function writeState()
 end
 
 writeState()
+
+-- memory[context][monitor] = slot that monitor was on when the context was left
+local memory = {}
+
+local f = io.open(MEMORY_FILE, "r")
+if f then
+	for line in f:lines() do
+		local c, mon, slot = line:match("^(%d+) (%S+) (%d+)$")
+		if c then
+			c = tonumber(c)
+			memory[c] = memory[c] or {}
+			memory[c][mon] = tonumber(slot)
+		end
+	end
+	f:close()
+end
+
+local function writeMemory()
+	local out = io.open(MEMORY_FILE, "w")
+	if out then
+		for c, mons in pairs(memory) do
+			for mon, slot in pairs(mons) do
+				out:write(c .. " " .. mon .. " " .. slot .. "\n")
+			end
+		end
+		out:close()
+	end
+end
 
 local function writeContext()
 	writeState()
@@ -90,17 +120,26 @@ function M.switch(context)
 		hl.dispatch(hl.dsp.workspace.toggle_special((focused.active_special_workspace.name:gsub("^special:", ""))))
 	end
 
-	M.current = context
+	-- Remember where each monitor was in the context we leave
+	local leaving = {}
+	memory[M.current] = leaving
 
-	-- Every monitor on an unlocked slot swaps to that slot in the new context
+	M.current = context
+	local remembered = memory[context] or {}
+
+	-- Every monitor on an unlocked slot goes to its remembered slot in the new
+	-- context, or the same slot if there is nothing remembered
 	local targets = {}
 	for _, m in ipairs(hl.get_monitors()) do
 		local ws = m.active_workspace
 		local slot = ws and M.slotOf(ws.id)
 		if slot and not locked[slot] then
-			table.insert(targets, { monitor = m.name, ws = M.ws(slot), focused = m.focused })
+			leaving[m.name] = slot
+			local target = remembered[m.name] or slot
+			table.insert(targets, { monitor = m.name, ws = M.ws(target), focused = m.focused })
 		end
 	end
+	writeMemory()
 
 	-- Do the focused monitor last so focus ends up there
 	table.sort(targets, function(a, b)
