@@ -49,6 +49,9 @@ local ctx = require("workspace.context")
 hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
 
+-- Name the current context
+hl.bind(mainMod .. " + ALT + N", ctx.rename)
+
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })

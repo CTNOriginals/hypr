@@ -108,6 +108,11 @@ function M.moveToSpecial()
 	hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. M.special() }))
 end
 
+-- Prompts for a name for the current context (shown in waybar)
+function M.rename()
+	hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/workspace/ctx-name.sh " .. M.current)
+end
+
 function M.switch(context)
 	if context == M.current then
 		return
