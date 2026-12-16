@@ -331,16 +331,22 @@ hl.gesture({
 -- })
 
 -- System Dark mode
+-- Import session env into systemd/dbus first, otherwise these commands
+-- dbus-activate xdg-desktop-portal too early and it starts without
+-- XDG_CURRENT_DESKTOP (no hyprland backend -> screensharing breaks)
+local import_env =
+	"dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DISPLAY HYPRLAND_INSTANCE_SIGNATURE && "
+
 -- for libadwaita gtk4 apps you can use this command:
-hl.exec_cmd('gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"') -- for GTK4 apps
+hl.exec_cmd(import_env .. 'gsettings set org.gnome.desktop.interface color-scheme "prefer-dark"') -- for GTK4 apps
 
 -- for gtk3 apps you need to install adw-gtk3 theme (in arch linux sudo pacman -S adw-gtk-theme)
-hl.exec_cmd('gsettings set org.gnome.desktop.interface gtk-theme "adw-gtk3"') -- for GTK3 apps
+hl.exec_cmd(import_env .. 'gsettings set org.gnome.desktop.interface gtk-theme "adw-gtk3"') -- for GTK3 apps
 
 -- for kde apps you need to install: sudo pacman -S qt5ct qt6ct kvantum kvantum breeze-icons
 -- you will need to set dark theme for qt apps from kde more difficult thans with gnome :D:
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct") -- for Qt apps
 -- KDE apps (Dolphin etc.) read their colors from ~/.config/kdeglobals, not qt6ct
-hl.exec_cmd("plasma-apply-colorscheme BreezeDark") -- for KDE apps
+hl.exec_cmd(import_env .. "plasma-apply-colorscheme BreezeDark") -- for KDE apps
 
 Safe_require("host_overrides")
