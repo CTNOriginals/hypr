@@ -41,6 +41,23 @@ local function columns(ws, skip)
 	return cols, #wins
 end
 
+-- Is the layout a plain grid of columns? False when windows were split or moved by hand
+-- (e.g. two windows side by side inside one cell); the grid then leaves it alone.
+local function regular(cols)
+	for i, col in ipairs(cols) do
+		for _, w in ipairs(col) do
+			if math.abs(w.w - col[1].w) > 3 then
+				return false
+			end
+		end
+		local nextCol = cols[i + 1]
+		if nextCol and col[1].x + col[1].w > nextCol[1].x + 2 then
+			return false
+		end
+	end
+	return true
+end
+
 -- Grid cells are filled row by row; a new row goes below the window above it.
 -- After closing windows, the emptiest column is filled first.
 -- Returns the window to split and the direction, or nil when the grid can't take a
@@ -83,7 +100,7 @@ local function onOpenEarly(w)
 	if not mon or not mon.active_workspace or mon.active_workspace.id ~= ws.id then
 		return
 	end
-	local _, n = columns(ws, w)
+	local cols, n = columns(ws, w)
 	if n == 0 then
 		return
 	end
@@ -91,6 +108,9 @@ local function onOpenEarly(w)
 		if OVERFLOW_FLOAT then
 			pending[w.stable_id] = "float"
 		end
+		return
+	end
+	if not regular(cols) then
 		return
 	end
 	local target, dir = slot(ws, w)

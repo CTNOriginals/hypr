@@ -109,30 +109,34 @@ function M.undo()
 		return
 	end
 
-	-- Split the tiled window that now covers the old spot, on the side it was on
-	if not entry.floating then
-		for _, other in ipairs(hl.get_workspace_windows(ws) or {}) do
-			if other.mapped and not other.floating and not other.hidden then
-				local b = box(other)
-				if old.cx >= b.x and old.cx <= b.r and old.cy >= b.y and old.cy <= b.b then
-					local dir = side(old, b)
-					if dir then
-						hl.dispatch(hl.dsp.focus({ window = other }))
-						hl.dispatch(hl.dsp.layout("preselect " .. dir))
-					end
-					break
-				end
+	if entry.floating then
+		hl.dispatch(hl.dsp.window.move({ workspace = ws, window = w, follow = false }))
+		hl.dispatch(hl.dsp.window.move({ x = old.x, y = old.y, window = w }))
+		hl.dispatch(hl.dsp.window.resize({ x = old.w, y = old.h, window = w }))
+		hl.dispatch(hl.dsp.focus({ window = w }))
+		return
+	end
+
+	-- The layout changed meanwhile: share the old spot 50/50 with the window that now
+	-- covers it, on the side the closed window was on
+	local covering
+	for _, other in ipairs(hl.get_workspace_windows(ws) or {}) do
+		if other.mapped and not other.floating and not other.hidden then
+			local b = box(other)
+			if old.cx >= b.x and old.cx <= b.r and old.cy >= b.y and old.cy <= b.b then
+				covering = other
+				local dir = side(old, b) or (b.w >= b.h and "r" or "d")
+				hl.dispatch(hl.dsp.focus({ window = other }))
+				hl.dispatch(hl.dsp.layout("preselect " .. dir))
+				break
 			end
 		end
 	end
-
 	hl.dispatch(hl.dsp.window.move({ workspace = ws, window = w, follow = false }))
-	if entry.floating then
-		hl.dispatch(hl.dsp.window.move({ x = old.x, y = old.y, window = w }))
-	end
-	-- Same size, which also restores the split ratio
-	hl.dispatch(hl.dsp.window.resize({ x = old.w, y = old.h, window = w }))
 	hl.dispatch(hl.dsp.focus({ window = w }))
+	if covering then
+		hl.dispatch(hl.dsp.layout("splitratio 1 exact"))
+	end
 end
 
 -- A config reload loses the stack: windows still hidden get a new timeout and can be
