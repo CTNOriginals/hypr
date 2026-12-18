@@ -141,4 +141,109 @@ function M.focus(dir)
 	end
 end
 
+-- Resizes the active window by dx/dy, but only takes the space from (or gives it to)
+-- the windows directly next to the edge that moves. Dwindle on its own spreads the
+-- change over the whole neighbouring group, so the others are put back afterwards.
+function M.resize(dx, dy)
+	local cur = hl.get_active_window()
+	if not cur or not cur.workspace then
+		return
+	end
+	if cur.floating then
+		hl.dispatch(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
+		return
+	end
+
+	local before = {}
+	local others = {}
+	for _, w in ipairs(hl.get_workspace_windows(cur.workspace)) do
+		if w.stable_id ~= cur.stable_id and w.mapped and not w.floating and not w.hidden then
+			before[w.stable_id] = box(w)
+			table.insert(others, w)
+		end
+	end
+	local a0 = box(cur)
+	hl.dispatch(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
+	local a1 = box(cur)
+
+	-- Which edge of the active window moved, and where it was before
+	local edge
+	if dx ~= 0 then
+		if a1.r ~= a0.r then
+			edge = { axis = "x", at = a0.r, side = "after" }
+		elseif a1.x ~= a0.x then
+			edge = { axis = "x", at = a0.x, side = "before" }
+		end
+	else
+		if a1.b ~= a0.b then
+			edge = { axis = "y", at = a0.b, side = "after" }
+		elseif a1.y ~= a0.y then
+			edge = { axis = "y", at = a0.y, side = "before" }
+		end
+	end
+	if not edge then
+		return
+	end
+
+	-- Direct neighbours: their facing edge is at the moved edge. They change size with
+	-- the active window, like the windows on its own side of the edge do.
+	local function neighbour(b)
+		local facing
+		if edge.axis == "x" then
+			facing = edge.side == "after" and b.x or b.r
+		else
+			facing = edge.side == "after" and b.y or b.b
+		end
+		return math.abs(facing - edge.at) <= 12
+	end
+	-- Beyond the neighbours: entirely on the other side of the edge
+	local function beyond(b)
+		if edge.axis == "x" then
+			return edge.side == "after" and b.x > edge.at or b.r < edge.at
+		end
+		return edge.side == "after" and b.y > edge.at or b.b < edge.at
+	end
+
+	-- Put back every window beyond the neighbours that changed, furthest first
+	local restore = {}
+	for _, w in ipairs(others) do
+		local b0 = before[w.stable_id]
+		if beyond(b0) and not neighbour(b0) then
+			local b1 = box(w)
+			if b1.x ~= b0.x or b1.y ~= b0.y or b1.r ~= b0.r or b1.b ~= b0.b then
+				local centre = edge.axis == "x" and (b0.x + b0.r) / 2 or (b0.y + b0.b) / 2
+				table.insert(restore, { w = w, b = b0, dist = math.abs(centre - edge.at) })
+			end
+		end
+	end
+	table.sort(restore, function(p, q)
+		return p.dist > q.dist
+	end)
+	-- Right/bottom end of the tiled area
+	local areaR, areaB = a0.r, a0.b
+	for _, b in pairs(before) do
+		areaR, areaB = math.max(areaR, b.r), math.max(areaB, b.b)
+	end
+
+	-- Dwindle's relative resize moves a border: +x moves it right. That is the right border,
+	-- or the left one for a window at the right end. So to grow a window at the end, its
+	-- left border has to move left (negative).
+	for _, r in ipairs(restore) do
+		local b1 = box(r.w)
+		if edge.axis == "x" then
+			local grow = (r.b.r - r.b.x) - (b1.r - b1.x)
+			if grow ~= 0 then
+				local atEnd = b1.r >= areaR - 12
+				hl.dispatch(hl.dsp.window.resize({ x = atEnd and -grow or grow, y = 0, relative = true, window = r.w }))
+			end
+		else
+			local grow = (r.b.b - r.b.y) - (b1.b - b1.y)
+			if grow ~= 0 then
+				local atEnd = b1.b >= areaB - 12
+				hl.dispatch(hl.dsp.window.resize({ x = 0, y = atEnd and -grow or grow, relative = true, window = r.w }))
+			end
+		end
+	end
+end
+
 return M

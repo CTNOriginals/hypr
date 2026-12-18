@@ -5,11 +5,14 @@ local mod = HOST_VARS.resizeMod or "ALT"
 local step = HOST_VARS.resizeStep or 40
 
 hl.define_submap("leader", function()
-	-- Resize the active window
-	hl.bind(mod .. " + left", hl.dsp.window.resize({ x = -step, y = 0, relative = true }), { repeating = true })
-	hl.bind(mod .. " + right", hl.dsp.window.resize({ x = step, y = 0, relative = true }), { repeating = true })
-	hl.bind(mod .. " + up", hl.dsp.window.resize({ x = 0, y = -step, relative = true }), { repeating = true })
-	hl.bind(mod .. " + down", hl.dsp.window.resize({ x = 0, y = step, relative = true }), { repeating = true })
+	-- Resize the active window, only taking space from its direct neighbours
+	local tile = require("workspace.tile")
+	local deltas = { left = { -step, 0 }, right = { step, 0 }, up = { 0, -step }, down = { 0, step } }
+	for dir, d in pairs(deltas) do
+		hl.bind(mod .. " + " .. dir, function()
+			tile.resize(d[1], d[2])
+		end, { repeating = true })
+	end
 
 	-- Exit. kb_options caps:swapescape makes Hyprland see the Escape key as Caps_Lock, so bind both.
 	-- ignore_mods so it also works while resizeMod is still held
