@@ -39,11 +39,11 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
 
--- Move tile
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.move({ direction = "l" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.window.move({ direction = "r" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.move({ direction = "u" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.move({ direction = "d" }))
+-- Swap tile with its neighbour. Swapping keeps the layout as is, moving would re-split it
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.swap({ direction = "left" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.window.swap({ direction = "right" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.swap({ direction = "up" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.swap({ direction = "down" }))
 
 -- Special workspace (scratchpad), one per context
 hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
