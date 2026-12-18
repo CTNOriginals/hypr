@@ -147,7 +147,8 @@ hl.config({
 	dwindle = {
 		-- pseudotile = true, -- Master switch for pseudotiling. Enabling is bound to mainMod + P in the keybinds section below
 		force_split = 2,
-		-- preserve_split = true, -- You probably want this
+		-- Keep each split direction fixed, so resizing never flips windows into another position
+		preserve_split = true,
 	},
 })
 
