@@ -117,9 +117,9 @@ local function parse(list)
 		local col = {}
 		local rows = merge(strips(colItems, false), ROWS, false)
 		for _, cellItems in ipairs(rows) do
-			local x, _ = extent(cellItems, "x", "r")
-			local y, _ = extent(cellItems, "y", "b")
-			local cell = { x = x, y = y }
+			local x, r = extent(cellItems, "x", "r")
+			local y, b = extent(cellItems, "y", "b")
+			local cell = { x = x, y = y, r = r, b = b }
 			if #cellItems == 1 then
 				cell.leaf = cellItems[1]
 			else
@@ -135,58 +135,140 @@ local function parse(list)
 	return grid
 end
 
--- The innermost grid holding win's cell, with the cell's column and row in it
+-- The path from the root grid to win's cell: a list of { grid, col, row }
 local function find(grid, win)
 	for ci, col in ipairs(grid.cols) do
 		for ri, cell in ipairs(col) do
 			if cell.leaf and cell.leaf.win.stable_id == win.stable_id then
-				return grid, ci, ri
+				return { { grid = grid, col = ci, row = ri } }
 			end
 			if cell.grid then
-				local g, c, r = find(cell.grid, win)
-				if g then
-					return g, c, r
+				local path = find(cell.grid, win)
+				if path then
+					table.insert(path, 1, { grid = grid, col = ci, row = ri })
+					return path
 				end
 			end
 		end
 	end
 end
 
--- Adds the new cell next to the focused window, in the grid that holds it:
--- a new column right of it while the grid has room for one, otherwise a new cell below
--- it (or in the nearest column with room). When that grid is full, the focused window's
--- cell becomes a grid of its own, split in halves.
-local function insert(grid, focus)
-	local g, ci, ri = find(grid, focus)
-	if not g then
-		return false
+local function cellCount(grid)
+	local n = 0
+	for _, col in ipairs(grid.cols) do
+		n = n + #col
 	end
-	local cells = 0
-	for _, col in ipairs(g.cols) do
-		cells = cells + #col
+	return n
+end
+
+-- Can a cell of a grid at depth d (the root is 0) take a window without making a grid
+-- deeper than maxDepth? A single window cell can split into a grid one level deeper.
+local function room(cell, d, maxDepth)
+	if cell.leaf then
+		return d < maxDepth
 	end
-	if cells < COLS * ROWS then
-		if #g.cols < COLS then
-			table.insert(g.cols, ci + 1, { { new = true } })
-			return true
+	if d + 1 <= maxDepth and cellCount(cell.grid) < COLS * ROWS then
+		return true
+	end
+	for _, col in ipairs(cell.grid.cols) do
+		for _, c in ipairs(col) do
+			if room(c, d + 1, maxDepth) then
+				return true
+			end
 		end
-		-- Nearest column with room, to the right on a tie
-		local best
-		for c = 1, #g.cols do
-			if #g.cols[c] < ROWS then
-				local d, bd = math.abs(c - ci), best and math.abs(best - ci)
-				if not best or d < bd or (d == bd and c > ci) then
-					best = c
+	end
+	return false
+end
+
+-- The cell of grid closest to point fx, fy that passes ok: column, row
+local function nearest(grid, fx, fy, ok)
+	local bc, br, bd
+	for ci, col in ipairs(grid.cols) do
+		for ri, c in ipairs(col) do
+			if ok(c) then
+				local d = math.abs((c.x + c.r) / 2 - fx) + math.abs((c.y + c.b) / 2 - fy)
+				if not bd or d < bd then
+					bc, br, bd = ci, ri, d
 				end
 			end
 		end
-		local col = g.cols[best]
-		table.insert(col, math.min(ri + 1, #col + 1), { new = true })
-		return true
 	end
-	local cell = g.cols[ci][ri]
+	return bc, br
+end
+
+-- Adds a new cell to a grid next to cell ci, ri: a new column right of it while the grid
+-- has room for one, otherwise below it (or in the nearest column with room)
+local function addNear(g, ci, ri)
+	if #g.cols < COLS then
+		table.insert(g.cols, ci + 1, { { new = true } })
+		return
+	end
+	-- Nearest column with room, to the right on a tie
+	local best
+	for c = 1, #g.cols do
+		if #g.cols[c] < ROWS then
+			local d, bd = math.abs(c - ci), best and math.abs(best - ci)
+			if not best or d < bd or (d == bd and c > ci) then
+				best = c
+			end
+		end
+	end
+	local col = g.cols[best]
+	table.insert(col, math.min(ri + 1, #col + 1), { new = true })
+end
+
+local function split(cell)
 	cell.grid = { cols = { { { leaf = cell.leaf } }, { { new = true } } } }
 	cell.leaf = nil
+end
+
+-- Puts the new window into cell ci, ri of grid g (at depth d), as close to fx, fy as
+-- possible without making a grid deeper than maxDepth
+local function place(g, ci, ri, d, maxDepth, fx, fy)
+	local cell = g.cols[ci][ri]
+	if cell.leaf then
+		split(cell)
+		return
+	end
+	local sub = cell.grid
+	if d + 1 <= maxDepth and cellCount(sub) < COLS * ROWS then
+		addNear(sub, nearest(sub, fx, fy, function()
+			return true
+		end))
+		return
+	end
+	local c, r = nearest(sub, fx, fy, function(x)
+		return room(x, d + 1, maxDepth)
+	end)
+	place(sub, c, r, d + 1, maxDepth, fx, fy)
+end
+
+-- Adds the new cell next to the focused window, in the grid that holds it. When that
+-- grid is full, the nearest cell around it that still has room at the same depth takes
+-- it, so the windows spread out before going deeper. Only when there is no such cell,
+-- the focused window's cell becomes a grid of its own, split in halves.
+local function insert(grid, focus, fx, fy)
+	local path = find(grid, focus)
+	if not path then
+		return false
+	end
+	local depth = #path - 1
+	local last = path[#path]
+	if cellCount(last.grid) < COLS * ROWS then
+		addNear(last.grid, last.col, last.row)
+		return true
+	end
+	for level = #path - 1, 1, -1 do
+		local p = path[level]
+		local c, r = nearest(p.grid, fx, fy, function(x)
+			return x ~= p.grid.cols[p.col][p.row] and room(x, level - 1, depth)
+		end)
+		if c then
+			place(p.grid, c, r, level - 1, depth, fx, fy)
+			return true
+		end
+	end
+	split(last.grid.cols[last.col][last.row])
 	return true
 end
 
@@ -232,13 +314,14 @@ local function onOpenEarly(w)
 		return
 	end
 	-- The window focused last on this workspace (the new one isn't focused yet)
-	local focus = list[1].win
+	local focus = list[1]
 	for _, it in ipairs(list) do
-		if it.win.focus_history_id < focus.focus_history_id then
-			focus = it.win
+		if it.win.focus_history_id < focus.win.focus_history_id then
+			focus = it
 		end
 	end
-	if not insert(grid, focus) then
+	local fx, fy = (focus.box.x + focus.box.r) / 2, (focus.box.y + focus.box.b) / 2
+	if not insert(grid, focus.win, fx, fy) then
 		return
 	end
 	pending[w.stable_id] = layout(grid, 0, 0, AREA, AREA, {})
