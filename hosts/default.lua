@@ -20,6 +20,8 @@
 ---@field leaderKey? string
 ---@field resizeMod? string
 ---@field resizeStep? integer
+---@field closeKey? string
+---@field closeUndoTimeout? integer
 HOST_VARS = {
 	mainMod = "SUPER",
 	terminal = "alacritty",
@@ -67,6 +69,12 @@ HOST_VARS = {
 	-- In the leader: resizeMod + arrows resizes the active window by resizeStep pixels
 	resizeMod = "ALT",
 	resizeStep = 40,
+
+	-- mainMod + closeKey closes a window recoverably, + CTRL brings it back,
+	-- + SHIFT closes it right away
+	closeKey = "Q",
+	-- Seconds a closed window can still be brought back
+	closeUndoTimeout = 30,
 }
 
 return HOST_VARS

@@ -1,0 +1,119 @@
+-- Recoverable close: a closed window is first hidden for closeUndoTimeout seconds, so it
+-- can be brought back in the same place and size. After the timeout it really closes.
+
+local M = {}
+
+local HIDDEN = "special:closed"
+local TIMEOUT = (HOST_VARS.closeUndoTimeout or 30) * 1000
+
+-- Pending closes, newest last: { win, ws, floating, box }
+local stack = {}
+
+local function box(w)
+	local x, y = w.at.x or w.at[1], w.at.y or w.at[2]
+	local wd, h = w.size.x or w.size[1], w.size.y or w.size[2]
+	return { x = x, y = y, w = wd, h = h, r = x + wd, b = y + h, cx = x + wd / 2, cy = y + h / 2 }
+end
+
+local function hidden(w)
+	return w.workspace ~= nil and w.workspace.name == HIDDEN
+end
+
+local function remove(entry)
+	for i, e in ipairs(stack) do
+		if e == entry then
+			table.remove(stack, i)
+			return
+		end
+	end
+end
+
+local function schedule(entry)
+	hl.timer(function()
+		remove(entry)
+		if hidden(entry.win) then
+			hl.dispatch(hl.dsp.window.close({ window = entry.win }))
+		end
+	end, { timeout = TIMEOUT, type = "oneshot" })
+end
+
+function M.close()
+	local w = hl.get_active_window()
+	if not w or not w.workspace or hidden(w) then
+		return
+	end
+	local ws = w.workspace
+	local entry = {
+		win = w,
+		ws = ws.special and ws.name or ws.id,
+		floating = w.floating,
+		box = box(w),
+	}
+	table.insert(stack, entry)
+	hl.dispatch(hl.dsp.window.move({ workspace = HIDDEN, window = w, follow = false }))
+	schedule(entry)
+end
+
+function M.closeNow()
+	hl.dispatch(hl.dsp.window.close())
+end
+
+-- Which side of the window that took its space the closed window was on
+local function side(old, cur)
+	if old.w < cur.w - 10 then
+		return math.abs(old.x - cur.x) < math.abs(old.r - cur.r) and "l" or "r"
+	elseif old.h < cur.h - 10 then
+		return math.abs(old.y - cur.y) < math.abs(old.b - cur.b) and "u" or "d"
+	end
+	return nil
+end
+
+function M.undo()
+	local entry
+	repeat
+		entry = table.remove(stack)
+	until not entry or hidden(entry.win)
+	if not entry then
+		return
+	end
+	local w, old = entry.win, entry.box
+	local ws = entry.ws or hl.get_active_workspace().id
+
+	-- Split the tiled window that now covers the old spot, on the side it was on
+	if not entry.floating then
+		for _, other in ipairs(hl.get_workspace_windows(ws) or {}) do
+			if other.mapped and not other.floating and not other.hidden then
+				local b = box(other)
+				if old.cx >= b.x and old.cx <= b.r and old.cy >= b.y and old.cy <= b.b then
+					local dir = side(old, b)
+					if dir then
+						hl.dispatch(hl.dsp.focus({ window = other }))
+						hl.dispatch(hl.dsp.layout("preselect " .. dir))
+					end
+					break
+				end
+			end
+		end
+	end
+
+	hl.dispatch(hl.dsp.window.move({ workspace = ws, window = w, follow = false }))
+	if entry.floating then
+		hl.dispatch(hl.dsp.window.move({ x = old.x, y = old.y, window = w }))
+	end
+	-- Same size, which also restores the split ratio
+	hl.dispatch(hl.dsp.window.resize({ x = old.w, y = old.h, window = w }))
+	hl.dispatch(hl.dsp.focus({ window = w }))
+end
+
+-- A config reload loses the stack: windows still hidden get a new timeout and can be
+-- restored onto the current workspace
+local hiddenWs = hl.get_workspace(HIDDEN)
+if hiddenWs then
+	for _, w in ipairs(hl.get_workspace_windows(hiddenWs) or {}) do
+		local entry = { win = w, floating = w.floating, box = box(w) }
+		table.insert(stack, entry)
+		schedule(entry)
+	end
+end
+
+return M

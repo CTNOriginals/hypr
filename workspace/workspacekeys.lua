@@ -8,7 +8,12 @@ local menu = HOST_VARS.menu
 local ctx = require("workspace.context")
 
 hl.bind(mainMod .. " + T", ctx.terminal)
-hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+-- Close recoverably / bring the last closed window back / close right away
+local undoclose = require("workspace.undoclose")
+local closeKey = HOST_VARS.closeKey or "Q"
+hl.bind(mainMod .. " + " .. closeKey, undoclose.close)
+hl.bind(mainMod .. " + CTRL + " .. closeKey, undoclose.undo)
+hl.bind(mainMod .. " + SHIFT + " .. closeKey, undoclose.closeNow)
 -- hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("exit"))  -- exit
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
