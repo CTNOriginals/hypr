@@ -16,7 +16,6 @@
 ---@field contextConfigKey? string
 ---@field gridCols? integer
 ---@field gridRows? integer
----@field gridOverflowFloat? boolean
 ---@field leaderKey? string
 ---@field resizeMod? string
 ---@field resizeStep? integer
@@ -58,11 +57,10 @@ HOST_VARS = {
 	-- mainMod + contextKey + contextConfigKey sets the context name and start directory
 	contextConfigKey = "N",
 
-	-- New tiled windows fill a gridCols x gridRows grid, row by row
+	-- New tiled windows fill a gridCols x gridRows grid, row by row, then each cell
+	-- fills up as a grid of its own
 	gridCols = 3,
 	gridRows = 3,
-	-- Float windows that don't fit in the grid anymore
-	gridOverflowFloat = true,
 
 	-- tmux-like leader key, defaults to mainMod + H
 	leaderKey = nil,
