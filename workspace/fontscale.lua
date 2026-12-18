@@ -14,6 +14,14 @@ local CURVE = 0.3
 
 local sent = {} -- pid: font size last sent (nil: the base size it started with)
 local manual = {} -- pid: true when the font was changed by hand
+-- Terminals that were already open when this loaded (a config reload): their size is
+-- unknown, so it is sent once even when it is the base size
+local unknown = {}
+for _, w in ipairs(hl.get_windows and hl.get_windows() or {}) do
+	if w.pid then
+		unknown[w.pid] = true
+	end
+end
 
 local function isAlacritty(pid)
 	local f = io.open("/proc/" .. pid .. "/comm")
@@ -55,8 +63,8 @@ local function update()
 		for _, w in ipairs(ws and hl.get_workspace_windows(ws) or {}) do
 			if w.mapped and not w.floating and not w.hidden and w.pid and not manual[w.pid] and isAlacritty(w.pid) then
 				local size = fontSize(w)
-				if size ~= (sent[w.pid] or BASE) then
-					sent[w.pid] = size
+				if size ~= (sent[w.pid] or BASE) or unknown[w.pid] then
+					sent[w.pid], unknown[w.pid] = size, nil
 					hl.exec_cmd(string.format("alacritty msg --socket '%s' config font.size=%s", socket(w.pid), size))
 				end
 			end
