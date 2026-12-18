@@ -138,17 +138,46 @@ local function quiet(on)
 	end
 end
 
-local build
+local function on(w, ws)
+	local cur = w.workspace
+	return cur and (cur.id == ws or cur.name == tostring(ws))
+end
 
--- Rebuilds a captured layout on workspace ws (id or name). The windows may be on any
--- workspace (e.g. hidden). Returns false if the layout can't be rebuilt.
-function M.apply(ws, items)
-	local root = tree(items)
-	if not valid(root) then
-		return false
+-- Takes all windows of node out of the layout but the first one, which then covers the
+-- area the node had (when the node is one piece of the layout). Returns that window.
+local function collapse(ws, node, x)
+	if node.win then
+		if node.win ~= x and not on(node.win, PARKING) then
+			hl.dispatch(hl.dsp.window.move({ workspace = PARKING, window = node.win, follow = false }))
+		end
+		return
 	end
+	collapse(ws, node.a, x)
+	collapse(ws, node.b, x)
+end
+
+local function build(ws, root, region, full)
+	local x = first(root)
+	collapse(ws, root, x)
+	if not on(x, ws) then
+		hl.dispatch(hl.dsp.window.move({ workspace = ws, window = x, follow = false }))
+	end
+	-- Only part of the layout: when x doesn't cover exactly that part, it wasn't one
+	-- piece of the layout, then the whole layout is rebuilt instead
+	if region and full then
+		local b = box(x)
+		if math.abs(b.x - region.x) > 3 or math.abs(b.y - region.y) > 3
+			or math.abs(b.r - region.r) > 3 or math.abs(b.b - region.b) > 3 then
+			build(ws, full)
+			return
+		end
+	end
+	grow(ws, root, x)
+end
+
+local function run(ws, root, region, full)
 	quiet(true)
-	local ok, err = pcall(build, ws, items, root)
+	local ok, err = pcall(build, ws, root, region, full)
 	-- The animations start when the next frame renders, switch them back on after that
 	hl.timer(function()
 		quiet(false)
@@ -159,18 +188,25 @@ function M.apply(ws, items)
 	return true
 end
 
-function build(ws, items, root)
-	local x = first(root)
-	for _, it in ipairs(items) do
-		if it.win ~= x then
-			hl.dispatch(hl.dsp.window.move({ workspace = PARKING, window = it.win, follow = false }))
-		end
+-- Rebuilds a captured layout on workspace ws (id or name). The windows may be on any
+-- workspace (e.g. hidden). Returns false if the layout can't be rebuilt.
+function M.apply(ws, items)
+	local root = tree(items)
+	if not valid(root) then
+		return false
 	end
-	local cur = x.workspace
-	if not cur or (cur.id ~= ws and cur.name ~= tostring(ws)) then
-		hl.dispatch(hl.dsp.window.move({ workspace = ws, window = x, follow = false }))
+	return run(ws, root)
+end
+
+-- Builds layout tree root ({ win } or { a, b, vertical, ratio }, ratio: twice the share
+-- of a). With region (a box), root is only the part of the layout in that area and the
+-- rest stays as it is; when that isn't possible, the whole layout full is built.
+-- Only the windows of the rebuilt part are taken out and put back.
+function M.applyTree(ws, root, region, full)
+	if not valid(root) or (full and not valid(full)) then
+		return false
 	end
-	grow(ws, root, x)
+	return run(ws, root, region, full)
 end
 
 return M

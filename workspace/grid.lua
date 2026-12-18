@@ -15,9 +15,6 @@ local M = {}
 local COLS = math.max(1, HOST_VARS.gridCols or 3)
 local ROWS = math.max(1, HOST_VARS.gridRows or 3)
 
--- Size of the virtual area the target layout is computed in (only the ratios matter)
-local AREA = 1000000
-
 local function items(ws, skip)
 	local list = {}
 	for _, w in ipairs(hl.get_workspace_windows(ws) or {}) do
@@ -114,7 +111,9 @@ local function parse(list)
 	if #colStrips == 1 and #strips(list, false) == 1 then
 		return nil
 	end
-	local grid = { cols = {} }
+	local x, r = extent(list, "x", "r")
+	local y, b = extent(list, "y", "b")
+	local grid = { cols = {}, box = { x = x, y = y, r = r, b = b } }
 	for _, colItems in ipairs(merge(colStrips, COLS, true)) do
 		local col = {}
 		local rows = merge(strips(colItems, false), ROWS, false)
@@ -169,10 +168,21 @@ end
 
 -- Adds a new cell to a grid next to cell ci, ri: a new column right of it while the grid
 -- has room for one, otherwise below it (or in the nearest column with room)
+local function columnBox(col)
+	local b = { x = math.huge, y = math.huge, r = -math.huge, b = -math.huge }
+	for _, c in ipairs(col) do
+		b.x, b.y = math.min(b.x, c.x), math.min(b.y, c.y)
+		b.r, b.b = math.max(b.r, c.r), math.max(b.b, c.b)
+	end
+	return b
+end
+
+-- Returns the part that changed: the grid when a column was added, otherwise only the
+-- column ({ column, parent }), with the area it covers
 local function addNear(g, ci, ri)
 	if #g.cols < COLS then
 		table.insert(g.cols, ci + 1, { { new = true } })
-		return
+		return g, g.box
 	end
 	-- Nearest column with room, to the right on a tie
 	local best
@@ -185,7 +195,9 @@ local function addNear(g, ci, ri)
 		end
 	end
 	local col = g.cols[best]
+	local box = columnBox(col)
 	table.insert(col, math.min(ri + 1, #col + 1), { new = true })
+	return { column = col, parent = g }, box
 end
 
 local function split(cell)
@@ -230,35 +242,62 @@ local function insert(grid, fx, fy)
 		end
 	end
 	if not best then
-		return false
+		return nil
 	end
+	-- Returns the part of the grid that changed and the area it covers
 	if best.add then
-		addNear(best.add, best.col, best.row)
-	else
-		split(best.split)
+		return addNear(best.add, best.col, best.row)
 	end
-	return true
+	split(best.split)
+	local c = best.split
+	return c.grid, { x = c.x, y = c.y, r = c.r, b = c.b }
 end
 
--- Gives every window its box in the target layout: even columns, even cells per column
-local function layout(grid, x, y, w, h, out)
-	local colW = w / #grid.cols
-	for i, col in ipairs(grid.cols) do
-		local cx = x + (i - 1) * colW
-		local cellH = h / #col
-		for j, cell in ipairs(col) do
-			local cy = y + (j - 1) * cellH
-			local box = { x = cx, y = cy, r = cx + colW, b = cy + cellH }
-			if cell.leaf then
-				table.insert(out, { win = cell.leaf.win, box = box })
-			elseif cell.new then
-				out.new = box
-			else
-				layout(cell.grid, cx, cy, colW, cellH, out)
-			end
-		end
+-- Layout tree for snapshot.applyTree: even columns side by side, even cells stacked in
+-- each column. newWin takes the place of the new cell.
+local function chain(parts, vertical)
+	local node = parts[#parts]
+	for i = #parts - 1, 1, -1 do
+		node = { a = parts[i], b = node, vertical = vertical, ratio = 2 / (#parts - i + 1) }
 	end
-	return out
+	return node
+end
+
+local toTree
+
+local function cellTree(cell, newWin)
+	if cell.leaf then
+		return { win = cell.leaf.win }
+	elseif cell.new then
+		return { win = newWin }
+	end
+	return toTree(cell.grid, newWin)
+end
+
+local function columnTree(col, newWin)
+	local cells = {}
+	for _, cell in ipairs(col) do
+		table.insert(cells, cellTree(cell, newWin))
+	end
+	return chain(cells, false)
+end
+
+function toTree(grid, newWin)
+	local cols = {}
+	for _, col in ipairs(grid.cols) do
+		table.insert(cols, columnTree(col, newWin))
+	end
+	return chain(cols, true)
+end
+
+-- Tree of a changed part: a grid, a column ({ column }) or a cell
+local function partTree(part, newWin)
+	if part.cols then
+		return toTree(part, newWin)
+	elseif part.column then
+		return columnTree(part.column, newWin)
+	end
+	return cellTree(part, newWin)
 end
 
 local pending = {}
@@ -289,10 +328,11 @@ local function onOpenEarly(w)
 		end
 	end
 	local fx, fy = (focus.box.x + focus.box.r) / 2, (focus.box.y + focus.box.b) / 2
-	if not insert(grid, fx, fy) then
+	local target, region = insert(grid, fx, fy)
+	if not target then
 		return
 	end
-	pending[w.stable_id] = layout(grid, 0, 0, AREA, AREA, {})
+	pending[w.stable_id] = { grid = grid, target = target, region = region }
 end
 
 local function onOpen(w)
@@ -301,41 +341,54 @@ local function onOpen(w)
 	if not plan or not w.workspace or w.floating then
 		return
 	end
-	table.insert(plan, { win = w, box = plan.new })
-	plan.new = nil
-	snapshot.apply(w.workspace.id, plan)
+	-- Only the changed part is rebuilt, the rest of the layout stays as it is
+	local full = toTree(plan.grid, w)
+	if plan.target == plan.grid then
+		snapshot.applyTree(w.workspace.id, full)
+	else
+		snapshot.applyTree(w.workspace.id, partTree(plan.target, w), plan.region, full)
+	end
 	hl.dispatch(hl.dsp.focus({ window = w }))
 end
 
 -- Takes win's cell out of the grid. A column without cells goes away, and a cell whose
--- grid has one window left becomes that window again.
+-- grid has one window left becomes that window again. Returns the part that changed (a
+-- grid or a cell) and the area it covers.
 local function remove(grid, win)
 	for ci, col in ipairs(grid.cols) do
 		for ri, cell in ipairs(col) do
 			if cell.leaf and cell.leaf.win.stable_id == win.stable_id then
+				local box = columnBox(col)
 				table.remove(col, ri)
 				if #col == 0 then
 					table.remove(grid.cols, ci)
+					return grid, grid.box
 				end
-				return true
+				return { column = col, parent = grid }, box
 			end
-			if cell.grid and remove(cell.grid, win) then
-				if cellCount(cell.grid) == 1 then
-					local only = cell.grid.cols[1][1]
-					cell.leaf, cell.grid = only.leaf, only.grid
+			if cell.grid then
+				local inner = cell.grid
+				local target, region = remove(inner, win)
+				if target then
+					if cellCount(inner) == 1 then
+						local only = inner.cols[1][1]
+						cell.leaf, cell.grid = only.leaf, only.grid
+						if target == inner or target.parent == inner then
+							target, region = cell, { x = cell.x, y = cell.y, r = cell.r, b = cell.b }
+						end
+					end
+					return target, region
 				end
-				return true
 			end
 		end
 	end
-	return false
 end
 
 -- Brings a grid that lost its shape back to the fill pattern: when it has fewer columns
 -- than its cells could fill, or columns differ by more than one cell, its cells are laid
 -- out again row by row in reading order. Cells keep their windows, so clusters stay
--- together; this goes for the grids inside cells too.
-local function normalize(grid)
+-- together; this goes for the grids inside cells too. Reshaped grids go into changed.
+local function normalize(grid, changed)
 	local cells = {}
 	local min, max = math.huge, 0
 	for _, col in ipairs(grid.cols) do
@@ -343,7 +396,7 @@ local function normalize(grid)
 		for _, cell in ipairs(col) do
 			table.insert(cells, cell)
 			if cell.grid then
-				normalize(cell.grid)
+				normalize(cell.grid, changed)
 			end
 		end
 	end
@@ -351,6 +404,7 @@ local function normalize(grid)
 	if #grid.cols >= c and max - min <= 1 then
 		return
 	end
+	table.insert(changed, grid)
 	table.sort(cells, function(a, b)
 		if math.abs(a.y - b.y) > 2 then
 			return a.y < b.y
@@ -379,39 +433,71 @@ function M.release(w)
 		return
 	end
 	local grid = parse(items(ws))
-	if not grid or not remove(grid, w) then
+	if not grid then
+		return
+	end
+	local target, region = remove(grid, w)
+	if not target then
 		return
 	end
 	-- A root grid of one cell holding a grid is that grid
+	local whole = target == grid
 	while cellCount(grid) == 1 and grid.cols[1][1].grid do
 		grid = grid.cols[1][1].grid
+		whole = true
 	end
-	normalize(grid)
-	local plan = layout(grid, 0, 0, AREA, AREA, {})
+	local changed = {}
+	normalize(grid, changed)
+	-- Only the changed part is rebuilt, unless reshaping reached outside of it
+	for _, g in ipairs(changed) do
+		if g == target.parent then
+			target, region = g, g.box
+			whole = whole or g == grid
+		end
+	end
+	for _, g in ipairs(changed) do
+		local b = g.box
+		if b.x < region.x - 3 or b.y < region.y - 3 or b.r > region.r + 3 or b.b > region.b + 3 then
+			whole = true
+		end
+	end
+	local full = toTree(grid)
+	local sub = not whole and partTree(target) or nil
+	local plan = {}
+	local function leaves(node)
+		if node.win then
+			table.insert(plan, node.win.stable_id)
+		else
+			leaves(node.a)
+			leaves(node.b)
+		end
+	end
+	leaves(full)
 	if #plan < 2 then
 		return
 	end
 	local wsId, gone = ws.id, w.stable_id
 	hl.timer(function()
 		-- Only when exactly the planned windows are left
-		local left = {}
+		local left, n = {}, 0
 		for _, it in ipairs(items(wsId)) do
 			left[it.win.stable_id] = true
-		end
-		local n = 0
-		for _, it in pairs(left) do
 			n = n + 1
 		end
 		if left[gone] or n ~= #plan then
 			return
 		end
-		for _, it in ipairs(plan) do
-			if not left[it.win.stable_id] then
+		for _, id in ipairs(plan) do
+			if not left[id] then
 				return
 			end
 		end
 		local active = hl.get_active_window()
-		snapshot.apply(wsId, plan)
+		if sub then
+			snapshot.applyTree(wsId, sub, region, full)
+		else
+			snapshot.applyTree(wsId, full)
+		end
 		if active then
 			hl.dispatch(hl.dsp.focus({ window = active }))
 		end
