@@ -33,11 +33,12 @@ hl.bind(
 
 hl.bind(mainMod .. " + space", hl.dsp.exec_cmd("ulauncher-toggle"))
 
--- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
+-- Move focus with mainMod + arrow keys, wrapping within the row/column at the edge
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+	hl.bind(mainMod .. " + " .. dir, function()
+		require("workspace.tile").focus(dir)
+	end)
+end
 
 -- Swap tile with its neighbour. Swapping keeps the layout as is, moving would re-split it
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.swap({ direction = "left" }))
