@@ -41,7 +41,36 @@ local function columns(ws, skip)
 	return cols, #wins
 end
 
--- Grid cells are filled row by row; a new row goes below the window above it
+-- Grid cells are filled row by row; a new row goes below the window above it.
+-- After closing windows, the emptiest column is filled first.
+-- Returns the window to split and the direction, or nil when the grid can't take a
+-- window anymore without rebuilding it (a column is missing while others are stacked).
+local function slot(ws, skip)
+	local cols = columns(ws, skip)
+	if #cols < COLS then
+		for _, c in ipairs(cols) do
+			if #c > 1 then
+				return nil
+			end
+		end
+		-- Not all columns exist yet: new column next to the rightmost window
+		return cols[#cols][1].win, "r"
+	end
+	-- Below the bottom window of the column with the fewest windows (leftmost on a tie)
+	local col = cols[1]
+	for _, c in ipairs(cols) do
+		if #c < #col then
+			col = c
+		end
+	end
+	return col[#col].win, "d"
+end
+
+local function preselect(target, dir)
+	hl.dispatch(hl.dsp.focus({ window = target }))
+	hl.dispatch(hl.dsp.layout("preselect " .. dir))
+end
+
 local pending = {}
 
 local function onOpenEarly(w)
@@ -54,7 +83,7 @@ local function onOpenEarly(w)
 	if not mon or not mon.active_workspace or mon.active_workspace.id ~= ws.id then
 		return
 	end
-	local cols, n = columns(ws, w)
+	local _, n = columns(ws, w)
 	if n == 0 then
 		return
 	end
@@ -64,18 +93,47 @@ local function onOpenEarly(w)
 		end
 		return
 	end
-	local target, dir
-	if n < COLS then
-		-- First row: next to the rightmost window
-		target, dir = cols[#cols][1].win, "r"
+	local target, dir = slot(ws, w)
+	if target then
+		preselect(target, dir)
+		pending[w.stable_id] = "tile"
 	else
-		-- Later rows: below the bottom window of the column this cell is in
-		local col = cols[n % COLS + 1] or cols[#cols]
-		target, dir = col[#col].win, "d"
+		pending[w.stable_id] = "rebuild"
 	end
-	hl.dispatch(hl.dsp.focus({ window = target }))
-	hl.dispatch(hl.dsp.layout("preselect " .. dir))
-	pending[w.stable_id] = "tile"
+end
+
+-- Rebuilds the grid from scratch: takes all tiled windows out (keeping their order, the
+-- new window last) and puts them back one by one in grid order
+function M.rebuild(ws, newest)
+	local order = {}
+	for _, col in ipairs((columns(ws, newest))) do
+		for _, w in ipairs(col) do
+			table.insert(order, w)
+		end
+	end
+	-- Row by row, left to right
+	table.sort(order, function(a, b)
+		if math.abs(a.y - b.y) > 2 then
+			return a.y < b.y
+		end
+		return a.x < b.x
+	end)
+	local wins = {}
+	for _, w in ipairs(order) do
+		table.insert(wins, w.win)
+	end
+	table.insert(wins, newest)
+
+	for i = 2, #wins do
+		hl.dispatch(hl.dsp.window.move({ workspace = "special:gridtmp", window = wins[i], follow = false }))
+	end
+	for i = 2, #wins do
+		local target, dir = slot(ws)
+		if target then
+			preselect(target, dir)
+		end
+		hl.dispatch(hl.dsp.window.move({ workspace = ws.id, window = wins[i], follow = false }))
+	end
 end
 
 -- Makes all columns the same width and the windows in a column the same height
@@ -115,8 +173,12 @@ local function onOpen(w)
 	if mode == "float" then
 		hl.dispatch(hl.dsp.window.float({ action = "enable", window = w }))
 		hl.dispatch(hl.dsp.window.center({ window = w }))
-	elseif mode == "tile" and w.workspace then
+	elseif mode and w.workspace then
+		if mode == "rebuild" then
+			M.rebuild(w.workspace, w)
+		end
 		M.equalize(w.workspace)
+		hl.dispatch(hl.dsp.focus({ window = w }))
 	end
 end
 
