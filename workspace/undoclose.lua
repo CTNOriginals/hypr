@@ -6,7 +6,9 @@ local M = {}
 local HIDDEN = "special:closed"
 local TIMEOUT = (HOST_VARS.closeUndoTimeout or 30) * 1000
 
--- Pending closes, newest last: { win, ws, floating, box }
+local snapshot = require("workspace.snapshot")
+
+-- Pending closes, newest last: { win, ws, floating, box, layout }
 local stack = {}
 
 local function box(w)
@@ -48,6 +50,8 @@ function M.close()
 		ws = ws.special and ws.name or ws.id,
 		floating = w.floating,
 		box = box(w),
+		-- The whole tiled layout, to put everything back exactly
+		layout = not w.floating and snapshot.capture(ws) or nil,
 	}
 	table.insert(stack, entry)
 	hl.dispatch(hl.dsp.window.move({ workspace = HIDDEN, window = w, follow = false }))
@@ -68,6 +72,25 @@ local function side(old, cur)
 	return nil
 end
 
+-- Are the tiled windows on ws exactly the ones in layout, apart from w?
+local function sameWindows(ws, layout, w)
+	local want = {}
+	local count = 0
+	for _, it in ipairs(layout) do
+		if it.win.stable_id ~= w.stable_id then
+			want[it.win.stable_id] = true
+			count = count + 1
+		end
+	end
+	for _, it in ipairs(snapshot.capture(ws)) do
+		if not want[it.win.stable_id] then
+			return false
+		end
+		count = count - 1
+	end
+	return count == 0
+end
+
 function M.undo()
 	local entry
 	repeat
@@ -78,6 +101,13 @@ function M.undo()
 	end
 	local w, old = entry.win, entry.box
 	local ws = entry.ws or hl.get_active_workspace().id
+
+	-- If the workspace still has exactly the other windows from when it was closed,
+	-- rebuild that layout as it was
+	if entry.layout and sameWindows(ws, entry.layout, w) and snapshot.apply(ws, entry.layout) then
+		hl.dispatch(hl.dsp.focus({ window = w }))
+		return
+	end
 
 	-- Split the tiled window that now covers the old spot, on the side it was on
 	if not entry.floating then
