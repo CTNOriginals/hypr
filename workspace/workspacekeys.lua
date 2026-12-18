@@ -12,8 +12,8 @@ hl.bind(mainMod .. " + T", ctx.terminal)
 local undoclose = require("workspace.undoclose")
 local closeKey = HOST_VARS.closeKey or "Q"
 hl.bind(mainMod .. " + " .. closeKey, undoclose.close)
-hl.bind(mainMod .. " + CTRL + " .. closeKey, undoclose.undo)
-hl.bind(mainMod .. " + SHIFT + " .. closeKey, undoclose.closeNow)
+hl.bind(mainMod .. " + " .. (HOST_VARS.closeUndoMod or "CTRL") .. " + " .. closeKey, undoclose.undo)
+hl.bind(mainMod .. " + " .. (HOST_VARS.closeNowMod or "SHIFT") .. " + " .. closeKey, undoclose.closeNow)
 -- hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("exit"))  -- exit
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
@@ -30,7 +30,7 @@ hl.bind(
 	)
 )
 hl.bind(
-	mainMod .. " + SHIFT + P",
+	mainMod .. " + " .. (HOST_VARS.screenshotFullMod or "SHIFT") .. " + P",
 	hl.dsp.exec_cmd(
 		'grim - | wl-copy && wl-paste > ~/Pictures/Screenshots/Screenshot-$(date +%F_%T).png | dunstify "Screenshot of whole screen taken" -t 1000'
 	)
@@ -51,10 +51,10 @@ hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.windo
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.swap({ direction = "up" }))
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.swap({ direction = "down" }))
 
--- With ALT: put the tile on that side of its neighbour, changing side by side / stacked if needed
+-- With placeMod: put the tile on that side of its neighbour, changing side by side / stacked if needed
 local tile = require("workspace.tile")
 for _, dir in ipairs({ "left", "right", "up", "down" }) do
-	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + ALT + " .. dir, function()
+	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + " .. (HOST_VARS.placeMod or "ALT") .. " + " .. dir, function()
 		tile.place(dir)
 	end)
 end

@@ -6,7 +6,7 @@
 ---@field fileManager? string
 ---@field menu? string
 ---@field monPrimary? string
----@field monSecondary? string
+---@field monSecondary? string|false
 ---@field gapsIn? number
 ---@field gapsOut? number
 ---@field borderSize? number
@@ -21,7 +21,11 @@
 ---@field leaderKey? string
 ---@field resizeMod? string
 ---@field resizeStep? integer
+---@field placeMod? string
 ---@field closeKey? string
+---@field closeUndoMod? string
+---@field closeNowMod? string
+---@field screenshotFullMod? string
 ---@field closeUndoTimeout? integer
 HOST_VARS = {
 	mainMod = "SUPER",
@@ -74,9 +78,18 @@ HOST_VARS = {
 	resizeMod = "ALT",
 	resizeStep = 40,
 
-	-- mainMod + closeKey closes a window recoverably, + CTRL brings it back,
-	-- + SHIFT closes it right away
+	-- mainMod + workspaceMoveKey + placeMod + arrows puts a tile on that side of its
+	-- neighbour (without placeMod it swaps)
+	placeMod = "ALT",
+
+	-- mainMod + closeKey closes a window recoverably, + closeUndoMod brings it back,
+	-- + closeNowMod closes it right away
 	closeKey = "Q",
+	closeUndoMod = "CTRL",
+	closeNowMod = "SHIFT",
+
+	-- mainMod + P screenshots a region, + screenshotFullMod the whole screen
+	screenshotFullMod = "SHIFT",
 	-- Seconds a closed window can still be brought back
 	closeUndoTimeout = 30,
 }
