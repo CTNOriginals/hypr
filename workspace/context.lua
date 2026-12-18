@@ -6,6 +6,8 @@ local M = {}
 local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/hypr-ctx"
 -- Last slot per monitor per context, one "context monitor slot" per line
 local MEMORY_FILE = STATE_FILE .. "-memory"
+-- Start directory per context, one "context path" per line (written by ctx-config.sh)
+local DIRS_FILE = STATE_FILE .. "-dirs"
 
 local locked = {}
 for _, s in ipairs(HOST_VARS.lockedSlots or {}) do
@@ -108,9 +110,42 @@ function M.moveToSpecial()
 	hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. M.special() }))
 end
 
--- Prompts for a name for the current context (shown in waybar)
-function M.rename()
-	hl.exec_cmd(os.getenv("HOME") .. "/.config/hypr/workspace/ctx-name.sh " .. M.current)
+-- Prompts for the name and start directory of the current context
+function M.configure()
+	hl.exec_cmd(
+		HOST_VARS.terminal
+			.. " --class hypr-ctx-config -e "
+			.. os.getenv("HOME")
+			.. "/.config/hypr/workspace/ctx-config.sh "
+			.. M.current
+	)
+end
+
+function M.dir(context)
+	local c = tostring(context or M.current)
+	local f = io.open(DIRS_FILE, "r")
+	if not f then
+		return nil
+	end
+	for line in f:lines() do
+		local lc, path = line:match("^(%d+) (.+)$")
+		if lc == c then
+			f:close()
+			return path
+		end
+	end
+	f:close()
+	return nil
+end
+
+-- Opens the terminal in the current context's start directory, if it has one
+function M.terminal()
+	local dir = M.dir()
+	if dir then
+		hl.exec_cmd("cd '" .. dir:gsub("'", "'\\''") .. "' 2>/dev/null; " .. HOST_VARS.terminal)
+	else
+		hl.exec_cmd(HOST_VARS.terminal)
+	end
 end
 
 function M.switch(context)

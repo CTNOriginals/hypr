@@ -5,7 +5,9 @@ local menu = HOST_VARS.menu
 
 -- Example binds, see https://wiki.hypr.land/Configuring/Binds/ for more
 -- hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
+local ctx = require("workspace.context")
+
+hl.bind(mainMod .. " + T", ctx.terminal)
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 -- hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("exit"))  -- exit
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
@@ -43,14 +45,12 @@ hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.windo
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.move({ direction = "u" }))
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.move({ direction = "d" }))
 
-local ctx = require("workspace.context")
-
 -- Special workspace (scratchpad), one per context
 hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
 
--- Name the current context
-hl.bind(mainMod .. " + ALT + N", ctx.rename)
+-- Name and start directory of the current context
+hl.bind(mainMod .. " + ALT + N", ctx.configure)
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })

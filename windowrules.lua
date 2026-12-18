@@ -7,6 +7,14 @@ hl.window_rule({
 })
 
 hl.window_rule({
+	name = "ctx-config",
+	match = { class = "hypr-ctx-config" },
+	float = true,
+	size = "700 130",
+	center = true,
+})
+
+hl.window_rule({
 	name = "browser",
 	match = { class = "zen" },
 	workspace = 4,
