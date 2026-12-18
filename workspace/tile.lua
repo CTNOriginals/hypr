@@ -53,6 +53,10 @@ local function box(w)
 	return { x = x, y = y, r = x + wd, b = y + h, cx = x + wd / 2, cy = y + h / 2 }
 end
 
+-- The line we are travelling along, so going through a big window comes out on the
+-- same row/column it went in on: { id = window, x = column line, y = row line }
+local anchor = {}
+
 -- Moves focus in dir along the current row or column. At the edge it wraps to the
 -- other end of the same row/column instead of jumping diagonally.
 function M.focus(dir)
@@ -63,19 +67,41 @@ function M.focus(dir)
 	end
 	local c = box(cur)
 	local horizontal = dir == "left" or dir == "right"
+	local same = anchor.id == cur.stable_id
+	local lineX = same and anchor.x or c.cx
+	local lineY = same and anchor.y or c.cy
+
+	-- Is a better than b? Smallest distance first (for wrapping the most negative, so the
+	-- far end of the line), then the one most in line with the current window, then the
+	-- most recently focused
+	local function better(a, b)
+		if not b then
+			return true
+		end
+		if math.abs(a.d - b.d) > 10 then
+			return a.d < b.d
+		end
+		if math.abs(a.perp - b.perp) > 2 then
+			return a.perp < b.perp
+		end
+		return a.w.focus_history_id < b.w.focus_history_id
+	end
 
 	local next, wrap
 	for _, w in ipairs(hl.get_workspace_windows(cur.workspace)) do
 		if w.stable_id ~= cur.stable_id and w.mapped and not w.floating and not w.hidden then
 			local b = box(w)
-			-- Same row: overlaps the current centre line
-			local inLine
+			-- Same row/column: the ranges overlap (not just touch)
+			local overlap, perp
+			-- perp: how far the window is from the line (0 when the line goes through it)
 			if horizontal then
-				inLine = b.y <= c.cy and b.b >= c.cy
+				overlap = math.min(c.b, b.b) - math.max(c.y, b.y)
+				perp = math.max(b.y - lineY, lineY - b.b, 0) + math.abs(b.cy - lineY) / 10000
 			else
-				inLine = b.x <= c.cx and b.r >= c.cx
+				overlap = math.min(c.r, b.r) - math.max(c.x, b.x)
+				perp = math.max(b.x - lineX, lineX - b.r, 0) + math.abs(b.cx - lineX) / 10000
 			end
-			if inLine then
+			if overlap > 2 then
 				-- Distance in dir; negative means behind us (wrap candidate)
 				local d
 				if dir == "left" then
@@ -87,20 +113,30 @@ function M.focus(dir)
 				else
 					d = b.y - c.b
 				end
+				local cand = { w = w, d = d, perp = perp }
 				if d >= -10 then
-					if not next or d < next.d then
-						next = { w = w, d = d }
+					if better(cand, next) then
+						next = cand
 					end
-				elseif not wrap or d < wrap.d then
-					-- Furthest window behind us is the other end of the line
-					wrap = { w = w, d = d }
+				elseif better(cand, wrap) then
+					wrap = cand
 				end
 			end
 		end
 	end
 
-	local target = (next or wrap)
+	local target = next or wrap
 	if target then
+		local t = box(target.w)
+		-- Keep the line we travel along if it goes through the new window
+		local function keep(line, lo, hi, centre)
+			return (line >= lo and line <= hi) and line or centre
+		end
+		anchor = {
+			id = target.w.stable_id,
+			x = horizontal and t.cx or keep(lineX, t.x, t.r, t.cx),
+			y = horizontal and keep(lineY, t.y, t.b, t.cy) or t.cy,
+		}
 		hl.dispatch(hl.dsp.focus({ window = target.w }))
 	end
 end
