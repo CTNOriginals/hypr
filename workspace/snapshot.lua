@@ -110,6 +110,36 @@ local function grow(ws, node, x)
 	grow(ws, node.b, y)
 end
 
+-- The rebuild takes windows out and puts them back, which would fade and pop them out
+-- and in. These animations are switched off during it; windows still move smoothly
+-- into their new place. hl.animation is wrapped to remember the configured values,
+-- so they can be switched back on (this module loads before the animations are set).
+local QUIET = { "fadeIn", "fadeOut", "windowsIn", "windowsOut" }
+local animations = {}
+local animation = hl.animation
+hl.animation = function(spec)
+	if type(spec) == "table" and spec.leaf then
+		animations[spec.leaf] = spec
+	end
+	return animation(spec)
+end
+
+local function quiet(on)
+	for _, leaf in ipairs(QUIET) do
+		local spec = animations[leaf]
+		if spec and spec.enabled ~= false then
+			local s = {}
+			for k, v in pairs(spec) do
+				s[k] = v
+			end
+			s.enabled = not on
+			animation(s)
+		end
+	end
+end
+
+local build
+
 -- Rebuilds a captured layout on workspace ws (id or name). The windows may be on any
 -- workspace (e.g. hidden). Returns false if the layout can't be rebuilt.
 function M.apply(ws, items)
@@ -117,6 +147,19 @@ function M.apply(ws, items)
 	if not valid(root) then
 		return false
 	end
+	quiet(true)
+	local ok, err = pcall(build, ws, items, root)
+	-- The animations start when the next frame renders, switch them back on after that
+	hl.timer(function()
+		quiet(false)
+	end, { timeout = 100, type = "oneshot" })
+	if not ok then
+		error(err)
+	end
+	return true
+end
+
+function build(ws, items, root)
 	local x = first(root)
 	for _, it in ipairs(items) do
 		if it.win ~= x then
@@ -128,7 +171,6 @@ function M.apply(ws, items)
 		hl.dispatch(hl.dsp.window.move({ workspace = ws, window = x, follow = false }))
 	end
 	grow(ws, root, x)
-	return true
 end
 
 return M
