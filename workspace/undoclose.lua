@@ -54,6 +54,7 @@ function M.close()
 		layout = not w.floating and snapshot.capture(ws) or nil,
 	}
 	table.insert(stack, entry)
+	require("workspace.grid").release(w)
 	hl.dispatch(hl.dsp.window.move({ workspace = HIDDEN, window = w, follow = false }))
 	schedule(entry)
 end

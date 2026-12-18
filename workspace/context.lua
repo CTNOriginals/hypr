@@ -99,6 +99,10 @@ function M.focus(slot)
 end
 
 function M.move(slot)
+	local w = hl.get_active_window()
+	if w and w.workspace and w.workspace.id ~= M.ws(slot) then
+		require("workspace.grid").release(w)
+	end
 	hl.dispatch(hl.dsp.window.move({ workspace = M.ws(slot) }))
 end
 
@@ -107,6 +111,7 @@ function M.toggleSpecial()
 end
 
 function M.moveToSpecial()
+	require("workspace.grid").release(hl.get_active_window())
 	hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. M.special() }))
 end
 

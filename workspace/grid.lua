@@ -307,7 +307,83 @@ local function onOpen(w)
 	hl.dispatch(hl.dsp.focus({ window = w }))
 end
 
+-- Takes win's cell out of the grid. A column without cells goes away, and a cell whose
+-- grid has one window left becomes that window again.
+local function remove(grid, win)
+	for ci, col in ipairs(grid.cols) do
+		for ri, cell in ipairs(col) do
+			if cell.leaf and cell.leaf.win.stable_id == win.stable_id then
+				table.remove(col, ri)
+				if #col == 0 then
+					table.remove(grid.cols, ci)
+				end
+				return true
+			end
+			if cell.grid and remove(cell.grid, win) then
+				if cellCount(cell.grid) == 1 then
+					local only = cell.grid.cols[1][1]
+					cell.leaf, cell.grid = only.leaf, only.grid
+				end
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Call before a tiled window leaves its workspace (closed, hidden or moved). The windows
+-- left behind keep their cells, so clusters stay together, and the layout is rebuilt as
+-- an even grid once the window is gone.
+function M.release(w)
+	local ws = w and w.workspace
+	if not ws or ws.special or w.floating or not w.mapped then
+		return
+	end
+	local mon = ws.monitor
+	if not mon or not mon.active_workspace or mon.active_workspace.id ~= ws.id then
+		return
+	end
+	local grid = parse(items(ws))
+	if not grid or not remove(grid, w) then
+		return
+	end
+	-- A root grid of one cell holding a grid is that grid
+	while cellCount(grid) == 1 and grid.cols[1][1].grid do
+		grid = grid.cols[1][1].grid
+	end
+	local plan = layout(grid, 0, 0, AREA, AREA, {})
+	if #plan < 2 then
+		return
+	end
+	local wsId, gone = ws.id, w.stable_id
+	hl.timer(function()
+		-- Only when exactly the planned windows are left
+		local left = {}
+		for _, it in ipairs(items(wsId)) do
+			left[it.win.stable_id] = true
+		end
+		local n = 0
+		for _, it in pairs(left) do
+			n = n + 1
+		end
+		if left[gone] or n ~= #plan then
+			return
+		end
+		for _, it in ipairs(plan) do
+			if not left[it.win.stable_id] then
+				return
+			end
+		end
+		local active = hl.get_active_window()
+		snapshot.apply(wsId, plan)
+		if active then
+			hl.dispatch(hl.dsp.focus({ window = active }))
+		end
+	end, { timeout = 20, type = "oneshot" })
+end
+
 hl.on("window.open_early", onOpenEarly)
 hl.on("window.open", onOpen)
+hl.on("window.close", M.release)
 
 return M
