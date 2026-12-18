@@ -148,6 +148,79 @@ function M.terminal()
 	end
 end
 
+-- Swaps the context numbers a and b at the start of each "context value" line in a file
+local function swapLines(file, a, b)
+	local f = io.open(file, "r")
+	if not f then
+		return
+	end
+	local lines = {}
+	for line in f:lines() do
+		local c, rest = line:match("^(%d+) (.*)$")
+		c = tonumber(c)
+		if c == a then
+			c = b
+		elseif c == b then
+			c = a
+		end
+		table.insert(lines, c and (c .. " " .. rest) or line)
+	end
+	f:close()
+	f = io.open(file, "w")
+	if f then
+		f:write(table.concat(lines, "\n") .. (#lines > 0 and "\n" or ""))
+		f:close()
+	end
+end
+
+-- Moves the current context to number b, swapping with b if it is in use. Windows keep
+-- their layout (the workspaces are renumbered), and the name, start directory,
+-- scratchpad and remembered workspaces go along. You stay with your context.
+function M.moveContext(b)
+	local a = M.current
+	if b == a or b < 1 or b > 9 then
+		return
+	end
+
+	for s = 1, 10 do
+		if not locked[s] then
+			local idA, idB = M.ws(s, a), M.ws(s, b)
+			local hasA, hasB = hl.get_workspace(idA) ~= nil, hl.get_workspace(idB) ~= nil
+			local tmp = 900 + s
+			if hasA and hasB then
+				hl.dispatch(hl.dsp.workspace.change_id({ workspace = idA, id = tmp }))
+				hl.dispatch(hl.dsp.workspace.change_id({ workspace = idB, id = idA }))
+				hl.dispatch(hl.dsp.workspace.change_id({ workspace = tmp, id = idB }))
+			elseif hasA then
+				hl.dispatch(hl.dsp.workspace.change_id({ workspace = idA, id = idB }))
+			elseif hasB then
+				hl.dispatch(hl.dsp.workspace.change_id({ workspace = idB, id = idA }))
+			end
+		end
+	end
+
+	-- Scratchpads: swap their windows
+	local function specialWindows(c)
+		local ws = hl.get_workspace("special:" .. M.special(c))
+		return ws and hl.get_workspace_windows(ws) or {}
+	end
+	local winsA, winsB = specialWindows(a), specialWindows(b)
+	for _, w in ipairs(winsA) do
+		hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. M.special(b), window = w, follow = false }))
+	end
+	for _, w in ipairs(winsB) do
+		hl.dispatch(hl.dsp.window.move({ workspace = "special:" .. M.special(a), window = w, follow = false }))
+	end
+
+	memory[a], memory[b] = memory[b], memory[a]
+	writeMemory()
+	swapLines(STATE_FILE .. "-names", a, b)
+	swapLines(DIRS_FILE, a, b)
+
+	M.current = b
+	writeContext()
+end
+
 function M.switch(context)
 	if context == M.current then
 		return

@@ -82,5 +82,9 @@ for i, key in ipairs(HOST_VARS.workspaceSwitchKeys) do
 		hl.bind(mainMod .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. key, function()
 			ctx.switch(i)
 		end)
+		-- With workspaceMoveKey: move the current context to this number (swap if used)
+		hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. key, function()
+			ctx.moveContext(i)
+		end)
 	end
 end
