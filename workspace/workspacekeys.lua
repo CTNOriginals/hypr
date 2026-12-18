@@ -59,7 +59,7 @@ hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
 
 -- Name and start directory of the current context
-hl.bind(mainMod .. " + ALT + N", ctx.configure)
+hl.bind(mainMod .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. (HOST_VARS.contextConfigKey or "N"), ctx.configure)
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
@@ -74,7 +74,7 @@ for i, key in ipairs(HOST_VARS.workspaceSwitchKeys) do
 		ctx.move(i)
 	end)
 	if i <= 9 then
-		hl.bind(mainMod .. " + ALT + " .. key, function()
+		hl.bind(mainMod .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. key, function()
 			ctx.switch(i)
 		end)
 	end

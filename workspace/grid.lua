@@ -1,10 +1,13 @@
--- Opens new tiled windows in a 3x3 grid, filled row by row: windows 1-3 side by side,
--- 4-6 go below them, 7-9 below those. The 10th window on a workspace floats.
+-- Opens new tiled windows in a gridCols x gridRows grid (host config), filled row by row:
+-- e.g. for 3x3 windows 1-3 side by side, 4-6 below them, 7-9 below those. Windows that
+-- don't fit float when gridOverflowFloat is set, otherwise dwindle places them.
 -- It steers dwindle (focus + preselect), so the other tiling binds keep working.
 
 local M = {}
 
-local COLS, ROWS = 3, 3
+local COLS = math.max(1, HOST_VARS.gridCols or 3)
+local ROWS = math.max(1, HOST_VARS.gridRows or 3)
+local OVERFLOW_FLOAT = HOST_VARS.gridOverflowFloat ~= false
 
 local function xy(v)
 	return v.x or v[1], v.y or v[2]
@@ -56,7 +59,9 @@ local function onOpenEarly(w)
 		return
 	end
 	if n >= COLS * ROWS then
-		pending[w.stable_id] = "float"
+		if OVERFLOW_FLOAT then
+			pending[w.stable_id] = "float"
+		end
 		return
 	end
 	local target, dir
