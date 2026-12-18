@@ -45,6 +45,14 @@ hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.windo
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.swap({ direction = "up" }))
 hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.swap({ direction = "down" }))
 
+-- With ALT: put the tile on that side of its neighbour, changing side by side / stacked if needed
+local tile = require("workspace.tile")
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + ALT + " .. dir, function()
+		tile.place(dir)
+	end)
+end
+
 -- Special workspace (scratchpad), one per context
 hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
