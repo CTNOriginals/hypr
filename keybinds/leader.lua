@@ -11,6 +11,7 @@ hl.define_submap("leader", function()
 	for dir, d in pairs(deltas) do
 		hl.bind(mod .. " + " .. dir, function()
 			tile.resize(d[1], d[2])
+			require("workspace.fontscale").schedule()
 		end, { repeating = true })
 	end
 

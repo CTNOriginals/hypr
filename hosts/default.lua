@@ -1,6 +1,8 @@
 ---@class HostVars
 ---@field mainMod? string
 ---@field terminal? string
+---@field terminalFontSize? number
+---@field terminalFontMin? number
 ---@field fileManager? string
 ---@field menu? string
 ---@field monPrimary? string
@@ -24,6 +26,10 @@
 HOST_VARS = {
 	mainMod = "SUPER",
 	terminal = "alacritty",
+	-- Tiled terminals smaller than a grid cell scale their font down from
+	-- terminalFontSize (the size in the alacritty config) to at least terminalFontMin
+	terminalFontSize = 10.5,
+	terminalFontMin = 7,
 	fileManager = "dolphin",
 	menu = "hyprlauncher",
 	monPrimary = "DP-1",
