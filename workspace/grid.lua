@@ -331,6 +331,41 @@ local function remove(grid, win)
 	return false
 end
 
+-- Brings a grid that lost its shape back to the fill pattern: when it has fewer columns
+-- than its cells could fill, or columns differ by more than one cell, its cells are laid
+-- out again row by row in reading order. Cells keep their windows, so clusters stay
+-- together; this goes for the grids inside cells too.
+local function normalize(grid)
+	local cells = {}
+	local min, max = math.huge, 0
+	for _, col in ipairs(grid.cols) do
+		min, max = math.min(min, #col), math.max(max, #col)
+		for _, cell in ipairs(col) do
+			table.insert(cells, cell)
+			if cell.grid then
+				normalize(cell.grid)
+			end
+		end
+	end
+	local c = math.min(#cells, COLS)
+	if #grid.cols >= c and max - min <= 1 then
+		return
+	end
+	table.sort(cells, function(a, b)
+		if math.abs(a.y - b.y) > 2 then
+			return a.y < b.y
+		end
+		return a.x < b.x
+	end)
+	grid.cols = {}
+	for i = 1, c do
+		grid.cols[i] = {}
+	end
+	for k, cell in ipairs(cells) do
+		table.insert(grid.cols[(k - 1) % c + 1], cell)
+	end
+end
+
 -- Call before a tiled window leaves its workspace (closed, hidden or moved). The windows
 -- left behind keep their cells, so clusters stay together, and the layout is rebuilt as
 -- an even grid once the window is gone.
@@ -351,6 +386,7 @@ function M.release(w)
 	while cellCount(grid) == 1 and grid.cols[1][1].grid do
 		grid = grid.cols[1][1].grid
 	end
+	normalize(grid)
 	local plan = layout(grid, 0, 0, AREA, AREA, {})
 	if #plan < 2 then
 		return
