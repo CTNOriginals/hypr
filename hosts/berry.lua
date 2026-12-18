@@ -5,6 +5,7 @@ return {
 	monSecondary = "DVI-I-1",
 	workspaceMoveKey = "CTRL",
 	lockedSlots = { 4, 5, 6 },
+	closeKey = "C",
 
 	gapsIn = 2,
 	gapsOut = 2,

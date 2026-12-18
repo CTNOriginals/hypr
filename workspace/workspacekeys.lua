@@ -8,7 +8,12 @@ local menu = HOST_VARS.menu
 local ctx = require("workspace.context")
 
 hl.bind(mainMod .. " + T", ctx.terminal)
-hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+-- Close recoverably / bring the last closed window back / close right away
+local undoclose = require("workspace.undoclose")
+local closeKey = HOST_VARS.closeKey or "Q"
+hl.bind(mainMod .. " + " .. closeKey, undoclose.close)
+hl.bind(mainMod .. " + CTRL + " .. closeKey, undoclose.undo)
+hl.bind(mainMod .. " + SHIFT + " .. closeKey, undoclose.closeNow)
 -- hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("exit"))  -- exit
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }))
@@ -33,24 +38,33 @@ hl.bind(
 
 hl.bind(mainMod .. " + space", hl.dsp.exec_cmd("ulauncher-toggle"))
 
--- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
+-- Move focus with mainMod + arrow keys, wrapping within the row/column at the edge
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+	hl.bind(mainMod .. " + " .. dir, function()
+		require("workspace.tile").focus(dir)
+	end)
+end
 
--- Move tile
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.move({ direction = "l" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.window.move({ direction = "r" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.move({ direction = "u" }))
-hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.move({ direction = "d" }))
+-- Swap tile with its neighbour. Swapping keeps the layout as is, moving would re-split it
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + left", hl.dsp.window.swap({ direction = "left" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + right", hl.dsp.window.swap({ direction = "right" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + up", hl.dsp.window.swap({ direction = "up" }))
+hl.bind(mainMod .. "+" .. HOST_VARS.workspaceMoveKey .. " + down", hl.dsp.window.swap({ direction = "down" }))
+
+-- With ALT: put the tile on that side of its neighbour, changing side by side / stacked if needed
+local tile = require("workspace.tile")
+for _, dir in ipairs({ "left", "right", "up", "down" }) do
+	hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + ALT + " .. dir, function()
+		tile.place(dir)
+	end)
+end
 
 -- Special workspace (scratchpad), one per context
 hl.bind(mainMod .. " + Y", ctx.toggleSpecial)
 hl.bind(mainMod .. " + " .. HOST_VARS.workspaceMoveKey .. " + Y", ctx.moveToSpecial)
 
 -- Name and start directory of the current context
-hl.bind(mainMod .. " + ALT + N", ctx.configure)
+hl.bind(mainMod .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. (HOST_VARS.contextConfigKey or "N"), ctx.configure)
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
@@ -65,7 +79,7 @@ for i, key in ipairs(HOST_VARS.workspaceSwitchKeys) do
 		ctx.move(i)
 	end)
 	if i <= 9 then
-		hl.bind(mainMod .. " + ALT + " .. key, function()
+		hl.bind(mainMod .. " + " .. (HOST_VARS.contextKey or "ALT") .. " + " .. key, function()
 			ctx.switch(i)
 		end)
 	end
