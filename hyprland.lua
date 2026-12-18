@@ -33,6 +33,7 @@ end
 
 Safe_require("host")
 Safe_require("env")
+Safe_require("universalbinds")
 Safe_require("workspace")
 Safe_require("keybinds")
 Safe_require("windowrules")

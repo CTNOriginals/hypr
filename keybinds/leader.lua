@@ -21,4 +21,5 @@ hl.define_submap("leader", function()
 	hl.bind(leaderKey, hl.dsp.submap("reset"))
 end)
 
-hl.bind(leaderKey, hl.dsp.submap("leader"))
+-- Not universal: inside the leader this key leaves it instead
+hl.bind(leaderKey, hl.dsp.submap("leader"), { submap_universal = false })
