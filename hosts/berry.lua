@@ -7,6 +7,8 @@ return {
 	lockedSlots = { 4, 5, 6 },
 	closeKey = "C",
 
+	terminalFontMin = 5,
+
 	gapsIn = 2,
 	gapsOut = 2,
 	borderSize = 1,
