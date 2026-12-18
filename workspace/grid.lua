@@ -1,7 +1,7 @@
--- Opens new tiled windows in a gridCols x gridRows grid (host config), filled row by row:
--- e.g. for 3x3 windows 1-3 side by side, 4-6 below them, 7-9 below those. Once the grid
--- is full, the cells fill up the same way in rounds: every cell (in reading order) splits
--- in halves, then thirds, and so on, each cell becoming a grid of its own, recursively.
+-- Opens new tiled windows in a gridCols x gridRows grid (host config).
+-- New windows open next to the focused window: as a new column while there is room,
+-- then as a new row. Once the grid around the focused window is full, its cell becomes
+-- a grid of its own that fills the same way, recursively.
 --
 -- The current layout is read from the window positions as the closest grid pattern, the
 -- new window is added to that pattern, and the layout is rebuilt with exact sizes.
@@ -135,61 +135,59 @@ local function parse(list)
 	return grid
 end
 
-local function count(cell)
-	if cell.leaf or cell.new then
-		return 1
-	end
-	local n = 0
-	for _, col in ipairs(cell.grid.cols) do
-		for _, c in ipairs(col) do
-			n = n + count(c)
-		end
-	end
-	return n
-end
-
--- Adds a new cell to a grid: a new column while there is room for one, then below the
--- column with the fewest cells. A full grid passes it on to its emptiest cell (first in
--- reading order on a tie); a single window cell becomes a grid of its own.
-local function insert(grid)
-	local cells = {}
-	for _, col in ipairs(grid.cols) do
-		for _, c in ipairs(col) do
-			table.insert(cells, c)
-		end
-	end
-	if #cells < COLS * ROWS then
-		if #grid.cols < COLS then
-			table.insert(grid.cols, { { new = true } })
-			return
-		end
-		local col = grid.cols[1]
-		for _, c in ipairs(grid.cols) do
-			if #c < #col then
-				col = c
+-- The innermost grid holding win's cell, with the cell's column and row in it
+local function find(grid, win)
+	for ci, col in ipairs(grid.cols) do
+		for ri, cell in ipairs(col) do
+			if cell.leaf and cell.leaf.win.stable_id == win.stable_id then
+				return grid, ci, ri
+			end
+			if cell.grid then
+				local g, c, r = find(cell.grid, win)
+				if g then
+					return g, c, r
+				end
 			end
 		end
-		table.insert(col, { new = true })
-		return
 	end
-	table.sort(cells, function(a, b)
-		if math.abs(a.y - b.y) > 2 then
-			return a.y < b.y
+end
+
+-- Adds the new cell next to the focused window, in the grid that holds it:
+-- a new column right of it while the grid has room for one, otherwise a new cell below
+-- it (or in the nearest column with room). When that grid is full, the focused window's
+-- cell becomes a grid of its own, split in halves.
+local function insert(grid, focus)
+	local g, ci, ri = find(grid, focus)
+	if not g then
+		return false
+	end
+	local cells = 0
+	for _, col in ipairs(g.cols) do
+		cells = cells + #col
+	end
+	if cells < COLS * ROWS then
+		if #g.cols < COLS then
+			table.insert(g.cols, ci + 1, { { new = true } })
+			return true
 		end
-		return a.x < b.x
-	end)
-	local target = cells[1]
-	for _, c in ipairs(cells) do
-		if count(c) < count(target) then
-			target = c
+		-- Nearest column with room, to the right on a tie
+		local best
+		for c = 1, #g.cols do
+			if #g.cols[c] < ROWS then
+				local d, bd = math.abs(c - ci), best and math.abs(best - ci)
+				if not best or d < bd or (d == bd and c > ci) then
+					best = c
+				end
+			end
 		end
+		local col = g.cols[best]
+		table.insert(col, math.min(ri + 1, #col + 1), { new = true })
+		return true
 	end
-	if target.leaf then
-		target.grid = { cols = { { { leaf = target.leaf } }, { { new = true } } } }
-		target.leaf = nil
-		return
-	end
-	insert(target.grid)
+	local cell = g.cols[ci][ri]
+	cell.grid = { cols = { { { leaf = cell.leaf } }, { { new = true } } } }
+	cell.leaf = nil
+	return true
 end
 
 -- Gives every window its box in the target layout: even columns, even cells per column
@@ -233,7 +231,16 @@ local function onOpenEarly(w)
 	if not grid then
 		return
 	end
-	insert(grid)
+	-- The window focused last on this workspace (the new one isn't focused yet)
+	local focus = list[1].win
+	for _, it in ipairs(list) do
+		if it.win.focus_history_id < focus.focus_history_id then
+			focus = it.win
+		end
+	end
+	if not insert(grid, focus) then
+		return
+	end
 	pending[w.stable_id] = layout(grid, 0, 0, AREA, AREA, {})
 end
 
